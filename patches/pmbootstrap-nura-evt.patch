@@ -1,0 +1,38 @@
+diff --git a/pmb/config/__init__.py b/pmb/config/__init__.py
+index d873960..ea78fe0 100644
+--- a/pmb/config/__init__.py
++++ b/pmb/config/__init__.py
+@@ -581,6 +581,7 @@ git_repos = {
+         "git@gitlab.alpinelinux.org:alpine/aports.git",
+     ],
+     "pmaports": [
++        "https://gitlab.nura.eco/nura/pmaports.git",
+         "https://gitlab.postmarketos.org/postmarketOS/pmaports.git",
+         "git@gitlab.postmarketos.org:postmarketOS/pmaports.git",
+     ],
+diff --git a/pmb/install/_install.py b/pmb/install/_install.py
+index 188b990..9a7511c 100644
+--- a/pmb/install/_install.py
++++ b/pmb/install/_install.py
+@@ -53,6 +53,9 @@ def get_subpartitions_size(chroot: Chroot) -> tuple[int, int]:
+     root = pmb.helpers.other.folder_size(chroot.path) / 1024
+     root *= 1.20
+     root += 50 + int(config.extra_space)
++    if config.device == "google-blueline" and boot == 256:
++        # Leave room for GPT alignment and metadata below the 4 GiB wrap.
++        root = min(root, 4000 - boot)
+     return (boot, round(root))
+ 
+ 
+@@ -664,8 +667,10 @@ def write_cgpt_kpart(layout: PartitionLayout, suffix: Chroot, install_cgpt: bool
+ 
+ 
+ def sanity_check_boot_size() -> None:
+-    default = Config().boot_size
+     config = get_context().config
++    # The Pixel 3 EVT fastboot writer wraps at 4 GiB. A smaller /boot
++    # leaves room for the Plasma Mobile rootfs under that limit.
++    default = 256 if config.device == "google-blueline" else Config().boot_size
+     if int(config.boot_size) >= int(default):
+         return
+     logging.error(

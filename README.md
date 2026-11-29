@@ -14,8 +14,10 @@ The temporary images booted with the original slot A DTBO in place.
 On one EVT1.1 unit, a temporary mainline image verified a USB serial console,
 UFS enumeration, display output at 1080 × 2160, touchscreen events and battery
 charging with a wall adapter. The display driver logged a PLL lock error during
-startup despite visible output. Wi-Fi, Bluetooth, suspend, GPU acceleration and
-the full Plasma Mobile session still need validation.
+startup despite visible output. The full encrypted Nura image also reached
+userspace in a temporary boot with the disk unlocked over USB. SSH login and
+Plasma Mobile service startup worked. Normal on-screen unlock, Wi-Fi,
+Bluetooth, suspend, and GPU acceleration still need validation.
 
 ## Reproduce the build
 
@@ -25,10 +27,11 @@ edge channel.
 | Repository | Revision | Patch |
 | --- | --- | --- |
 | [Nura pmaports](https://gitlab.nura.eco/nura/pmaports) | `3c52674578f49b49beeabb2cd729bfd293d15ff3` | [pmaports-pixel3-evt.patch](patches/pmaports-pixel3-evt.patch) |
-| [pmbootstrap](https://gitlab.nura.eco/nura/pmbootstrap) | `6ef6546f9980993a1d0a7cda73497760c9cf60a0` | [pmbootstrap-nura-remote.patch](patches/pmbootstrap-nura-remote.patch) |
+| [pmbootstrap](https://gitlab.nura.eco/nura/pmbootstrap) | `6ef6546f9980993a1d0a7cda73497760c9cf60a0` | [pmbootstrap-nura-evt.patch](patches/pmbootstrap-nura-evt.patch) |
 
 Apply each patch with `git apply` in its respective repository. The pmbootstrap
-patch lets this revision recognize the current official Nura pmaports URL.
+patch recognizes the official Nura pmaports URL and enables the smaller
+image geometry needed by the prototype fastboot writer.
 
 Run pmbootstrap as a normal user with an isolated config, work directory and
 the patched pmaports path. Initialize for `edge`, `google`, `blueline`,
@@ -37,7 +40,7 @@ your own login password and disk encryption passphrase in the terminal.
 
 ```sh
 pmbootstrap build --arch aarch64 linux-postmarketos-qcom-sdm845 device-google-blueline
-pmbootstrap install --fde
+pmbootstrap -B 256 install --fde
 pmbootstrap export --no-install /path/to/private/export
 ```
 
@@ -51,10 +54,11 @@ partition size as 120,376,504,320 bytes with 4,096-byte logical sectors.
 **Do not flash an image with an expanded size of 4 GiB or more on this
 bootloader.** Fastboot reported success writing a 4.5 GiB sparse image, but
 readback showed a block from above 4 GiB had wrapped and overwritten the LUKS
-header at the corresponding lower offset. A smaller encrypted image is being
-prepared. The build commands above produce artifacts for inspection, and the
-default image is too large for this unit. Retail Android recovery images are
-not verified on this prototype.
+header at the corresponding lower offset. The patched build using `-B 256`
+produced a 4,194,304,000-byte expanded image, and device readback verified the
+LUKS header and keyslot data after flashing. Always check the expanded size
+rather than the sparse file size. Retail Android recovery images are not
+verified on this prototype.
 
 The panel sequence is derived from [Google's downstream EVT device
 tree](https://android.googlesource.com/kernel/msm/+/android-msm-bluecross-4.9-pie-dr1-release/arch/arm64/boot/dts/google/sdm845-b1-evt1-panel.dtsi).
