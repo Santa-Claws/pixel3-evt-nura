@@ -46,9 +46,15 @@ that the generated boot image has an appended DTB with ID `0x00020a05`.
 
 The prototype bootloader on the test unit truncates the fastboot
 `partition-size:userdata` response to 32 bits. Linux measured the full
-partition size as 120,376,504,320 bytes with 4,096-byte logical sectors. Verify
-actual capacity and any recovery path on your unit before an install. Retail
-Android recovery images are not verified on this prototype.
+partition size as 120,376,504,320 bytes with 4,096-byte logical sectors.
+
+**Do not flash an image with an expanded size of 4 GiB or more on this
+bootloader.** Fastboot reported success writing a 4.5 GiB sparse image, but
+readback showed a block from above 4 GiB had wrapped and overwritten the LUKS
+header at the corresponding lower offset. A smaller encrypted image is being
+prepared. The build commands above produce artifacts for inspection, and the
+default image is too large for this unit. Retail Android recovery images are
+not verified on this prototype.
 
 The panel sequence is derived from [Google's downstream EVT device
 tree](https://android.googlesource.com/kernel/msm/+/android-msm-bluecross-4.9-pie-dr1-release/arch/arm64/boot/dts/google/sdm845-b1-evt1-panel.dtsi).
