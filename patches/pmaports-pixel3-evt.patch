@@ -1,0 +1,231 @@
+diff --git a/device/community/linux-postmarketos-qcom-sdm845/APKBUILD b/device/community/linux-postmarketos-qcom-sdm845/APKBUILD
+index 992ae60..0414458 100644
+--- a/device/community/linux-postmarketos-qcom-sdm845/APKBUILD
++++ b/device/community/linux-postmarketos-qcom-sdm845/APKBUILD
+@@ -5,7 +5,7 @@ maintainer="Robert Eckelmann <longnoserob@postmarketos.org>"
+ _flavor="postmarketos-qcom-sdm845"
+ pkgname=linux-$_flavor
+ pkgver=7.1_rc1
+-pkgrel=4
++pkgrel=5
+ pkgdesc="Mainline Kernel fork for SDM845 devices"
+ arch="aarch64"
+ _carch="arm64"
+@@ -44,6 +44,7 @@ source="
+ 	config-postmarketos-qcom-sdm845.aarch64
+ 	libbpf-Fix-UAF-in-strset__add_str.patch
+ 	enable-dynamic-ftrace.patch
++	blueline-evt-display.patch
+ "
+ builddir="$srcdir/linux-$_tag"
+ 
+@@ -93,7 +94,8 @@ package() {
+ 
+ sha512sums="
+ 94da173aaf74dd33ef8ff9015e92759481cd0da5bd8a1e52c8664fd372d48a1155655001ad2e9d26557733c71ae8bc448e4ebdf1372b8f32159907a35f0306a9  linux-sdm845-7.1-rc1-r0.tar.gz
+-0da9864ae972e81db443b58e990f62bb84bcd721f073c0b947725a7d7c1e630bde1395fa9108ce8264e6b88a6c92f3f52b551b0cd373e6bde54ea56a13a48e9b  config-postmarketos-qcom-sdm845.aarch64
++ab756e379496ef7ab5030ee0850147d90c24334808c5f4b376aad07b80827f8402519bb175a88c395f987757e0035cc44626022ec7b4d9384691c50c2af7984a  config-postmarketos-qcom-sdm845.aarch64
+ e2555390d48cbbdc32a7d3f0c27599ff88f2fe3e786d1d0086caaa5b092cc3edcb6e95e2fb07034edb3793f6dc954da0662c723202eb7e2c4956c99b50919b12  libbpf-Fix-UAF-in-strset__add_str.patch
+ e8b595f3e076896dc38f249c8908d58e2e6a858eaa77fe1e680f27db0e76d3d74c0b5dfebb7a4c57d546fee0b0f6eb81a38b20dfd72f985c9d02f28d79a5eceb  enable-dynamic-ftrace.patch
++ac9c319437fa126f420b5da7a3166d250061f6253fdb9ed1e2ec2d277d55d0815017909d42a170c23708389ca0b046b500e5dc067112c57ea5e5c896b81c0b5f  blueline-evt-display.patch
+ "
+diff --git a/device/community/linux-postmarketos-qcom-sdm845/blueline-evt-display.patch b/device/community/linux-postmarketos-qcom-sdm845/blueline-evt-display.patch
+new file mode 100644
+index 0000000..99ea258
+--- /dev/null
++++ b/device/community/linux-postmarketos-qcom-sdm845/blueline-evt-display.patch
+@@ -0,0 +1,82 @@
++--- a/drivers/gpu/drm/panel/panel-lg-sw43408.c
+++++ b/drivers/gpu/drm/panel/panel-lg-sw43408.c
++@@ -69,11 +69,55 @@
++ 	return 0;
++ }
++ 
+++/* EVT B1 bring-up sequence from Google's downstream device tree. */
+++static int sw43408_evt_enable(struct sw43408_panel *sw43408)
+++{
+++	struct mipi_dsi_multi_context ctx = { .dsi = sw43408->link };
+++	struct drm_dsc_picture_parameter_set pps;
+++
+++	sw43408->link->mode_flags |= MIPI_DSI_MODE_LPM;
+++
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0x35, 0x00);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0x53, 0x0c, 0x30);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0x11);
+++	mipi_dsi_msleep(&ctx, 200);
+++	mipi_dsi_compression_mode_ext_multi(&ctx, true,
+++					    MIPI_DSI_COMPRESSION_DSC, 1);
+++	/* Send the PPS calculated for the active DPU encoder. */
+++	drm_dsc_pps_payload_pack(&pps, sw43408->link->dsc);
+++	mipi_dsi_picture_parameter_set_multi(&ctx, &pps);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xb0, 0xac);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0x26, 0x02);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xb0, 0xac);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf7, 0x01, 0x49, 0x0c, 0xff, 0x7f, 0x04);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xcb, 0x80, 0x5c, 0x07, 0x03, 0x28);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xcc, 0x02, 0x00, 0x00, 0x00, 0x41);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xcd, 0x00, 0x00, 0x00, 0x20, 0x20, 0x20, 0x20,
+++				     0x20, 0x24, 0x24, 0x28, 0x28, 0x28, 0x20, 0x20,
+++				     0x20, 0x20, 0x16);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xec, 0x10);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf3, 0xac);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xb0, 0x55);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xd7, 0x03, 0x02, 0x00, 0x02, 0x00, 0x01, 0x00,
+++				     0x01, 0x69, 0x01, 0x00);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xd8, 0x00, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00,
+++				     0x01, 0x00, 0x01, 0x00, 0x02, 0x1c);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0x55, 0x34, 0x70, 0xcb, 0x04, 0x70, 0xdb);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0xb0, 0xca);
+++	mipi_dsi_dcs_write_seq_multi(&ctx, 0x29);
+++
+++	return ctx.accum_err;
+++}
+++
++ static int sw43408_enable(struct drm_panel *panel)
++ {
++ 	struct sw43408_panel *sw43408 = to_panel_info(panel);
++ 	struct mipi_dsi_multi_context ctx = { .dsi = sw43408->link };
++ 	struct drm_dsc_picture_parameter_set pps;
+++
+++	if (of_device_is_compatible(sw43408->link->dev.of_node,
+++				    "lg,sw43408-blueline-evt"))
+++		return sw43408_evt_enable(sw43408);
++ 
++ 	sw43408->link->mode_flags |= MIPI_DSI_MODE_LPM;
++ 
++--- /dev/null
+++++ b/arch/arm64/boot/dts/qcom/sdm845-google-blueline-evt-display.dts
++@@ -0,0 +1,13 @@
+++// SPDX-License-Identifier: GPL-2.0-only
+++#include "sdm845-google-blueline.dts"
+++
+++/ {
+++	model = "Google Pixel 3 EVT display diagnostic";
+++	qcom,board-id = <0x00020a05 0>;
+++};
+++
+++&mdss_dsi0 {
+++	panel@0 {
+++		compatible = "lg,sw43408-blueline-evt", "lg,sw43408-lh546wf1-ed01", "lg,sw43408";
+++	};
+++};
++--- a/arch/arm64/boot/dts/qcom/Makefile
+++++ b/arch/arm64/boot/dts/qcom/Makefile
++@@ -450,3 +450,5 @@
++ dtb-$(CONFIG_ARCH_QCOM)	+= x1p42100-lenovo-thinkbook-16.dtb x1p42100-lenovo-thinkbook-16-el2.dtb
++ x1p64100-microsoft-denali-el2-dtbs	:= x1p64100-microsoft-denali.dtb x1-el2.dtbo
++ dtb-$(CONFIG_ARCH_QCOM)	+= x1p64100-microsoft-denali.dtb x1p64100-microsoft-denali-el2.dtb
+++
+++dtb-$(CONFIG_ARCH_QCOM) += sdm845-google-blueline-evt-display.dtb
+diff --git a/device/community/linux-postmarketos-qcom-sdm845/config-postmarketos-qcom-sdm845.aarch64 b/device/community/linux-postmarketos-qcom-sdm845/config-postmarketos-qcom-sdm845.aarch64
+index 966be5e..e799a05 100644
+--- a/device/community/linux-postmarketos-qcom-sdm845/config-postmarketos-qcom-sdm845.aarch64
++++ b/device/community/linux-postmarketos-qcom-sdm845/config-postmarketos-qcom-sdm845.aarch64
+@@ -2980,7 +2980,7 @@ CONFIG_INPUT_VIVALDIFMAP=y
+ #
+ # CONFIG_INPUT_MOUSEDEV is not set
+ CONFIG_INPUT_JOYDEV=m
+-CONFIG_INPUT_EVDEV=m
++CONFIG_INPUT_EVDEV=y
+ 
+ #
+ # Input Device Drivers
+@@ -3142,7 +3142,7 @@ CONFIG_TOUCHSCREEN_EDT_FT5X06=m
+ # CONFIG_TOUCHSCREEN_SILEAD is not set
+ # CONFIG_TOUCHSCREEN_SIS_I2C is not set
+ # CONFIG_TOUCHSCREEN_ST1232 is not set
+-CONFIG_TOUCHSCREEN_STMFTS=m
++CONFIG_TOUCHSCREEN_STMFTS=y
+ # CONFIG_TOUCHSCREEN_SUR40 is not set
+ # CONFIG_TOUCHSCREEN_SURFACE3_SPI is not set
+ CONFIG_TOUCHSCREEN_SW49410=y
+@@ -3895,7 +3895,7 @@ CONFIG_CHARGER_MT6360=m
+ # CONFIG_CHARGER_QCOM_SMBB is not set
+ # CONFIG_BATTERY_PM8916_BMS_VM is not set
+ # CONFIG_CHARGER_PM8916_LBC is not set
+-CONFIG_BATTERY_PMI8998_FG=m
++CONFIG_BATTERY_PMI8998_FG=y
+ # CONFIG_CHARGER_BQ2415X is not set
+ # CONFIG_CHARGER_BQ24190 is not set
+ # CONFIG_CHARGER_BQ24257 is not set
+@@ -3920,7 +3920,7 @@ CONFIG_CHARGER_CROS_CONTROL=y
+ # CONFIG_CHARGER_UCS1002 is not set
+ # CONFIG_CHARGER_BD99954 is not set
+ # CONFIG_BATTERY_UG3105 is not set
+-CONFIG_CHARGER_QCOM_SMB2=m
++CONFIG_CHARGER_QCOM_SMB2=y
+ # CONFIG_FUEL_GAUGE_MM8013 is not set
+ CONFIG_HWMON=y
+ # CONFIG_HWMON_DEBUG_CHIP is not set
+@@ -6835,7 +6835,7 @@ CONFIG_XILINX_ZYNQMP_DMA=m
+ CONFIG_XILINX_ZYNQMP_DPDMA=m
+ # CONFIG_AMD_QDMA is not set
+ CONFIG_QCOM_BAM_DMA=y
+-CONFIG_QCOM_GPI_DMA=m
++CONFIG_QCOM_GPI_DMA=y
+ CONFIG_QCOM_HIDMA_MGMT=y
+ CONFIG_QCOM_HIDMA=y
+ # CONFIG_DW_DMAC is not set
+@@ -7671,7 +7671,7 @@ CONFIG_HID_SENSOR_ACCEL_3D=m
+ # CONFIG_PAC1921 is not set
+ # CONFIG_PAC1934 is not set
+ CONFIG_QCOM_VADC_COMMON=y
+-CONFIG_QCOM_SPMI_RRADC=m
++CONFIG_QCOM_SPMI_RRADC=y
+ # CONFIG_QCOM_SPMI_IADC is not set
+ CONFIG_QCOM_SPMI_VADC=y
+ CONFIG_QCOM_SPMI_ADC5=y
+diff --git a/device/testing/device-google-blueline/APKBUILD b/device/testing/device-google-blueline/APKBUILD
+index 6e0885d..80e0404 100644
+--- a/device/testing/device-google-blueline/APKBUILD
++++ b/device/testing/device-google-blueline/APKBUILD
+@@ -4,7 +4,7 @@ maintainer="Robert Eckelmann <longnoserob@postmarketos.org>"
+ pkgname=device-google-blueline
+ pkgdesc="Google Pixel 3"
+ pkgver=8
+-pkgrel=0
++pkgrel=1
+ url="https://postmarketos.org"
+ license="MIT"
+ arch="aarch64"
+@@ -12,7 +12,6 @@ options="!check !archcheck"
+ depends="
+ 	alsa-ucm-conf-sdm845
+ 	firmware-google-blueline
+-	firmware-google-blueline-dtbo
+ 	hexagonrpcd
+ 	linux-postmarketos-qcom-sdm845
+ 	mkbootimg
+@@ -38,7 +37,7 @@ package() {
+ }
+ 
+ sha512sums="
+-d67a19aee559aa9757ca41ff130eb7565a0c5609e1f4add8468c7ae7c8ee52ec86323808a73c4cec8dacdd24919d90f61bf7b7a7a9cc56aab7ae9178ea484d33  deviceinfo
++f11f15b7c55d3cde3f87b9ca7d8c1aa17e76504c6acb8430e811c4a58e7c65c94f35e55675aed208cd6126a547487ff7a3f4b57e83e150dabb295148f116974b  deviceinfo
+ 003e5228a2b2825f24cb8b4842e3c3f72b99225f0aef3cda5bb2de4e4beb5e1c84800ba48c6cf1b84fe042bd039912e67c545c00981b604db0c0f0bcb546f7c5  kernel-cmdline.conf
+ c8b486aefd8b65676a7466d65df9c3e227efb372df3970085f01aff985ea2bb6e545bd83a91d944659b99e08e47770b066c1fdcd731e2d92767f8b35dab97c5b  modules-initfs
+ "
+diff --git a/device/testing/device-google-blueline/deviceinfo b/device/testing/device-google-blueline/deviceinfo
+index 1bebfc5..ed663ad 100644
+--- a/device/testing/device-google-blueline/deviceinfo
++++ b/device/testing/device-google-blueline/deviceinfo
+@@ -17,16 +17,17 @@ deviceinfo_screen_height="2160"
+ # Bootloader related
+ deviceinfo_flash_method="fastboot"
+ deviceinfo_generate_bootimg="true"
++deviceinfo_header_version="1"
+ deviceinfo_flash_offset_base="0x00000000"
+ deviceinfo_flash_offset_kernel="0x00008000"
+ deviceinfo_flash_offset_ramdisk="0x01000000"
+-deviceinfo_flash_offset_second="0x00000000"
++deviceinfo_flash_offset_second="0x00f00000"
+ deviceinfo_flash_offset_tags="0x00000100"
+ deviceinfo_flash_pagesize="4096"
+ deviceinfo_flash_sparse="true"
+ 
+ # Kernel options
+-deviceinfo_dtb="qcom/sdm845-google-blueline"
++deviceinfo_dtb="qcom/sdm845-google-blueline-evt-display"
+ deviceinfo_append_dtb="true"
+ deviceinfo_flash_kernel_on_update="true"
+ 
