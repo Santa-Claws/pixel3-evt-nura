@@ -1,0 +1,62 @@
+--- a/drivers/input/touchscreen/stmfts.c
++++ b/drivers/input/touchscreen/stmfts.c
+@@ -59,13 +59,13 @@
+ /* events FTS5 */
+ #define STMFTS5_EV_CONTROLLER_READY		0x03
+ /* FTM5 event IDs (full byte, not masked) */
+-#define STMFTS5_EV_MULTI_TOUCH_ENTER		0x13
+-#define STMFTS5_EV_MULTI_TOUCH_MOTION		0x23
+-#define STMFTS5_EV_MULTI_TOUCH_LEAVE		0x33
+-#define STMFTS5_EV_STATUS_UPDATE		0x43
+-#define STMFTS5_EV_USER_REPORT			0x53
+-#define STMFTS5_EV_DEBUG			0xe3
+-#define STMFTS5_EV_ERROR			0xf3
++#define STMFTS5_EV_MULTI_TOUCH_ENTER		0x10
++#define STMFTS5_EV_MULTI_TOUCH_MOTION		0x20
++#define STMFTS5_EV_MULTI_TOUCH_LEAVE		0x30
++#define STMFTS5_EV_STATUS_UPDATE		0x40
++#define STMFTS5_EV_USER_REPORT			0x50
++#define STMFTS5_EV_DEBUG			0xe0
++#define STMFTS5_EV_ERROR			0xf0
+ 
+ /* multi touch related event masks */
+ #define STMFTS_MASK_EVENT_ID			0x0f
+@@ -496,7 +496,8 @@
+ 	for (int i = 0; i < STMFTS_STACK_DEPTH; i++) {
+ 		u8 *event = &sdata->data[i * STMFTS_EVENT_SIZE];
+ 
+-		switch (event[0]) {
++		switch (event[0] == STMFTS5_EV_CONTROLLER_READY ?
++			event[0] : event[0] & 0xf0) {
+ 		case STMFTS5_EV_CONTROLLER_READY:
+ 			complete(&sdata->cmd_done);
+ 			fallthrough;
+@@ -635,7 +636,7 @@
+ 	sdata->running = true;
+ 	mutex_unlock(&sdata->mutex);
+ 
+-	err = stmfts5_set_scan_mode(sdata, 0xff);
++	err = stmfts5_set_scan_mode(sdata, 0x01);
+ 	if (err) {
+ 		pm_runtime_put_sync(&sdata->client->dev);
+ 		return err;
+@@ -1229,8 +1230,18 @@
+ static int stmfts_resume(struct device *dev)
+ {
+ 	struct stmfts_data *sdata = dev_get_drvdata(dev);
++	int err;
++
++	err = stmfts_power_on(sdata);
++	if (err)
++		return err;
+ 
+-	return stmfts_power_on(sdata);
++	/* Reset loses the scan state while the input device remains open. */
++	if (sdata->running &&
++	    of_device_is_compatible(dev->of_node, "st,stmfts5"))
++		return stmfts5_set_scan_mode(sdata, 0x01);
++
++	return 0;
+ }
+ 
+ static const struct dev_pm_ops stmfts_pm_ops = {

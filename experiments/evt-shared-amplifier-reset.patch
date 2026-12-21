@@ -1,0 +1,17 @@
+--- a/arch/arm64/boot/dts/qcom/sdm845-google-blueline-evt-display.dts
++++ b/arch/arm64/boot/dts/qcom/sdm845-google-blueline-evt-display.dts
+@@ -12,3 +12,14 @@
+ 	};
+ };
+ 
++
++/* EVT1 uses the top speaker reset and interrupt for both amplifiers. */
++&cs35l36_codec1 {
++	reset-gpios = <&tlmm 75 GPIO_ACTIVE_HIGH>;
++	interrupts = <40 IRQ_TYPE_LEVEL_LOW>;
++	pinctrl-0 = <&cs35l36_reset_top &cs35l36_irq_top>;
++};
++
++&cs35l36_codec2 {
++	pinctrl-names = "unused";
++};

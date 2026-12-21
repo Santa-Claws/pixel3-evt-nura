@@ -63,3 +63,11 @@ verified on this prototype.
 The panel sequence is derived from [Google's downstream EVT device
 tree](https://android.googlesource.com/kernel/msm/+/android-msm-bluecross-4.9-pie-dr1-release/arch/arm64/boot/dts/google/sdm845-b1-evt1-panel.dtsi).
 The kernel and pmbootstrap patches follow the licenses of the code they modify.
+
+## Status and operation
+
+See [hardware validation and planned app/benchmark tests](docs/VALIDATION.md)
+and [development and recovery notes](docs/OPERATIONS.md).
+The experiments directory contains compiled candidates awaiting phone tests.
+The patches directory describes the installed baseline. Keep build artifacts
+and device backups in a private workspace.
